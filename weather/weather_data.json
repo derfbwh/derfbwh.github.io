@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-11-29 14:30:00",
+    "temperature": "54.8",
+    "humidity": "60",
+    "pressure": null
+  },
+  {
     "date": "2026-11-29 13:30:00",
     "temperature": "55.6",
     "humidity": "58.59",
@@ -11991,12 +11997,6 @@
     "date": "2026-09-02 21:30:00",
     "temperature": "63.8",
     "humidity": "87.93",
-    "pressure": null
-  },
-  {
-    "date": "2026-09-02 20:30:00",
-    "temperature": "64.4",
-    "humidity": "86.1",
     "pressure": null
   }
 ]
