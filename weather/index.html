@@ -1787,7 +1787,7 @@ function renderCurrent() {
     $('last-updated-footer').textContent = stamp;
     const st = state.forecast?.station;
     $('location-line').textContent = st && st.id !== 'MODEL'
-        ? `${state.forecast.place} · cross-checked against ${st.id}${isNum(st.distanceKm) ? ` (${st.distanceKm.toFixed(1)} km away)` : ''}`
+        ? `${state.forecast.place} · cross-checked against ${st.id}${isNum(st.distanceKm) ? ` (${(st.distanceKm / 1.609344).toFixed(1)} mi away)` : ''}`
         : (state.forecast?.place || CONFIG.place);
 }
 
