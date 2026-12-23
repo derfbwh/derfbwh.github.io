@@ -42,7 +42,7 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg);
             color: var(--text);
-            overflow-x: hidden;
+            overflow-x: clip;
             display: flex;
             flex-direction: column;
             min-height: 100vh;
@@ -95,14 +95,40 @@
         .theme-dot.active { border-color: #fff; transform: scale(1.1); }
 
         /* --- sticky compact header --- */
-        #mini-header {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 90;
-            background: color-mix(in srgb, var(--bg) 88%, transparent);
-            backdrop-filter: blur(14px);
-            border-bottom: 1px solid var(--line);
-            transform: translateY(-100%); transition: transform .3s ease;
+        .top-rail {
+            position:sticky; top:0; z-index:90; width:100%;
+            background:color-mix(in srgb,var(--bg-soft) 93%,transparent);
+            -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+            border-bottom:1px solid var(--line); box-shadow:0 2px 12px #0002;
         }
-        #mini-header.visible { transform: translateY(0); }
+        .rail-inner { display:flex; align-items:center; height:54px; gap:20px; }
+        #mini-header { display:none; min-width:0; }
+        #mini-header.visible { display:flex; align-items:center; gap:12px; }
+        #mini-top { white-space:nowrap; }
+        #mini-summary { max-width:148px; }
+        .jump { display:flex; gap:clamp(18px,2.4vw,34px); overflow-x:auto; scrollbar-width:none;
+            align-self:stretch; margin-right:auto; flex:none; max-width:100%; }
+        .jump::-webkit-scrollbar { display:none; }
+        .jump a { position:relative; display:flex; align-items:center; white-space:nowrap;
+            color:#bdbdbd; font-size:13px; font-weight:500; letter-spacing:.01em; }
+        .jump a:hover, .jump a[aria-current] { color:white; }
+        .jump a::after { content:""; position:absolute; inset:auto 0 0; height:3px; border-radius:3px 3px 0 0; }
+        .jump a:hover::after { background:var(--line); }
+        .jump a[aria-current]::after { background:var(--accent); }
+        .jump a:focus-visible { outline-offset:-2px; }
+        #station-refresh { flex:none; font-size:13px; font-weight:500;
+            color:color-mix(in srgb,var(--accent) 70%,white); border-left:1px solid var(--line);
+            padding:3px 0 3px 20px; white-space:nowrap; }
+        #station-refresh:hover { color:white; }
+        @media(max-width:1200px) { #mini-summary { display:none; } }
+        @media(max-width:1080px) { #mini-quality { display:none; } }
+        @media(max-width:940px) {
+            .rail-inner { height:48px; gap:12px; }
+            .jump { flex:1; gap:20px; }
+            #station-refresh { padding-left:12px; }
+            #mini-header > div { display:none; }
+            #mini-top { font-size:12px; letter-spacing:0; text-transform:none; }
+        }
 
         /* --- skeleton loading --- */
         .skeleton { position: relative; overflow: hidden; background: var(--bg-soft); border-radius: 2px; color: transparent !important; }
@@ -117,9 +143,26 @@
         .banner { border-left: 2px solid var(--flag); background: rgba(240,192,94,.06); }
         .banner-err { border-left-color: #f0705e; background: rgba(240,112,94,.07); }
 
-        /* --- calendar heatmap --- */
-        .heat-cell { width: 100%; aspect-ratio: 1; border-radius: 2px; background: var(--bg-soft); transition: transform .12s; cursor: pointer; }
-        .heat-cell:hover { transform: scale(1.35); z-index: 2; position: relative; }
+        /* Almanac grid, with one column per Sunday-starting week. */
+        #almanac-period { background:var(--bg-soft); color-scheme:dark; border:1px solid var(--line);
+            border-radius:7px; padding:7px 10px; font-size:13px; }
+        #calendar-heatmap { padding:3px 3px 9px; }
+        .almanac-grid { display:grid; gap:4px; min-width:970px; position:relative;
+            font:11px/1.4 ui-monospace,monospace; color:var(--text-dim); }
+        .month-rule { border-bottom:1px solid var(--line); padding-bottom:6px; margin-bottom:4px; }
+        .month-rule::before { content:""; position:absolute; top:26px; bottom:0; margin-left:-2.5px;
+            border-left:1px solid var(--line); pointer-events:none; }
+        .weekday { align-self:stretch; display:flex; align-items:center; position:sticky; left:-3px;
+            background:var(--bg); z-index:2; box-shadow:4px 0 var(--bg); }
+        .heat-cell { width:100%; aspect-ratio:1; border-radius:3px; background:var(--bg-soft);
+            box-shadow:inset 0 1px 2px #0004,inset 0 -1px #ffffff12; }
+        button.heat-cell:hover, button.heat-cell:focus-visible, .heat-cell[aria-current] {
+            outline:1.5px solid white; outline-offset:1px; }
+        button.heat-cell:hover, button.heat-cell:focus-visible { transform:scale(1.1); }
+        #almanac-stats > div { border-left:1px solid var(--line); padding-left:14px; }
+        #heat-tooltip { min-height:1.5em; }
+        @media(pointer:coarse) { .almanac-grid { min-width:1340px; } }
+        @media(max-width:400px) { #almanac-metric button { padding-inline:7px; } }
 
         /* --- quality chip --- */
         .chip { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); }
@@ -156,15 +199,7 @@
             .year-range { gap:5px; font-size:12px; }
             .year-line > span { grid-column:2; }
         }
-        .dashboard-tools { margin:-24px 0; }
-        .jump { display:flex; align-items:center; gap:4px; padding:5px; border:1px solid var(--line);
-            background:var(--bg-soft); border-radius:12px; font-size:13px; font-weight:500; color:#bbb; }
-        .jump a, .jump button { padding:10px 15px; border-radius:8px; text-align:center; white-space:nowrap; }
-        .jump a:hover, .jump button:hover { background:var(--line-soft); color:white; }
-        .jump a[aria-current] { background:color-mix(in srgb,var(--accent) 18%,transparent);
-            box-shadow:inset 0 -2px var(--accent); color:white; }
-        .jump button { margin-left:auto; color:color-mix(in srgb,var(--accent) 70%,white); }
-        #notices { margin-top:10px; background:color-mix(in srgb,var(--flag) 5%,var(--bg));
+        #notices { margin:-24px 0; background:color-mix(in srgb,var(--flag) 5%,var(--bg));
             border:1px solid color-mix(in srgb,var(--flag) 20%,transparent); border-radius:10px; }
         #notices summary { display:flex; align-items:center; gap:12px; padding:9px 14px; font-size:13px; cursor:pointer; }
         #notices summary::-webkit-details-marker { display:none; }
@@ -174,9 +209,6 @@
         #banner-stack { display:grid; gap:6px; padding:0 10px 10px; }
         #banner-stack .banner { background:var(--line-soft); border-radius:0 6px 6px 0; }
         @media(max-width:850px) {
-            .jump { display:grid; grid-template-columns:repeat(3,1fr); font-size:12px; }
-            .jump a, .jump button { padding:9px 2px; }
-            .jump button { grid-column:1/-1; margin:0; border-top:1px solid var(--line); border-radius:0; }
             #notices summary { flex-wrap:wrap; gap:4px 10px; }
             #notice-titles { order:3; width:100%; font-size:12px; }
         }
@@ -209,21 +241,21 @@
                     0 7px 0 -2px var(--bg-soft),0 8px 0 -2px var(--bg-muted),0 10px 14px -8px #0008;
             }
             .date-slip:not([hidden]) {
-                position:relative; display:grid; width:42px; text-align:center;
+                position:relative; display:grid; width:30px; text-align:center;
                 border-radius:5px; color:#34312e; background:linear-gradient(#d9d5cd,#f7f4ed 55%,#e8e4db);
                 box-shadow:0 1px #aaa59d,0 2px #eeeae3,0 4px 6px #0006;
-                font:bold 22px/28px system-ui,sans-serif; transform:rotate(-3deg);
+                font:bold 16px/20px system-ui,sans-serif; transform:rotate(-3deg);
             }
             .date-slip small {
                 background:linear-gradient(#cc6459,#a53e36); color:#fff; border-radius:5px 5px 0 0;
-                font:700 9px/15px system-ui,sans-serif; letter-spacing:1px; text-transform:uppercase;
+                font:700 8px/11px system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase;
                 box-shadow:inset 0 1px #ffffff45,0 1px 2px #0003;
             }
             .date-slip::before, .date-slip::after {
-                content:""; position:absolute; top:-4px; left:5px; width:3px; height:9px; border-radius:2px;
+                content:""; position:absolute; top:-3px; left:4px; width:2px; height:6px; border-radius:2px;
                 background:linear-gradient(90deg,#898987,#fafafa,#858583); box-shadow:0 1px 1px #0009;
             }
-            .date-slip::after { left:auto; right:5px; }
+            .date-slip::after { left:auto; right:4px; }
 
             .blueprint {
                 --fine:rgba(124,190,247,.045); --major:rgba(124,190,247,.075);
@@ -271,18 +303,27 @@
 </head>
 <body class="antialiased w-full min-h-screen flex flex-col">
 
-<!-- Sticky compact header -->
-<div id="mini-header" class="no-print">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3 min-w-0">
-            <span id="mini-icon" class="text-lg leading-none"></span>
-            <span class="text-lg font-semibold text-white leading-none"><span id="mini-temp">—</span><span class="text-[11px] text-[var(--text-faint)] font-normal ml-0.5" data-unit-label>°F</span></span>
-            <span class="text-xs text-[var(--text-dim)] truncate hidden sm:inline" id="mini-summary"></span>
-        </div>
-        <div class="flex items-center gap-3">
+<div class="top-rail no-print">
+    <div class="rail-inner max-w-7xl mx-auto px-4 sm:px-6">
+        <nav class="jump" aria-label="Dashboard sections">
+            <a href="#conditions" aria-current="location">Conditions</a>
+            <a href="#anniversary">On this day</a>
+            <a href="#trends">Trends</a>
+            <a href="#history">History</a>
+            <a href="#almanac">Almanac</a>
+            <a href="#records">Records</a>
+            <a href="#forecast">Forecast</a>
+        </nav>
+        <div id="mini-header">
+            <div class="flex items-center gap-3 min-w-0">
+                <span id="mini-icon" class="text-lg leading-none"></span>
+                <span class="text-lg font-semibold text-white"><span id="mini-temp">—</span><span class="text-xs font-normal" data-unit-label>°F</span></span>
+                <span class="text-xs text-[var(--text-dim)] truncate" id="mini-summary"></span>
+            </div>
             <span id="mini-quality" class="chip"></span>
-            <button id="mini-top" class="eyebrow hover:text-white transition-colors" aria-label="Back to top">Top ↑</button>
+            <button id="mini-top" class="eyebrow hover:text-white" aria-label="Back to top">Top ↑</button>
         </div>
+        <button id="station-refresh">↻ Refresh</button>
     </div>
 </div>
 
@@ -331,13 +372,6 @@
                 </div>
             </div>
         </header>
-        <div class="dashboard-tools">
-        <nav class="jump no-print" aria-label="Dashboard sections">
-            <a href="#conditions" aria-current="location">Conditions</a><a href="#anniversary">On this day</a><a href="#trends">Trends</a>
-            <a href="#history">History</a><a href="#records">Records</a><a href="#forecast">Forecast</a>
-            <button id="station-refresh">↻ Refresh</button>
-        </nav>
-
         <!-- ============ ALERT BANNERS ============ -->
         <details id="notices" hidden>
             <summary>
@@ -351,7 +385,6 @@
             </summary>
             <div id="banner-stack"></div>
         </details>
-        </div>
 
         <!-- ============ CURRENT CONDITIONS ============ -->
         <section id="station-band" hidden aria-label="Station overview">
@@ -458,7 +491,7 @@
 
         <section id="anniversary" class="pb-10 border-b rule">
             <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-3">
                     <span class="date-slip no-print" aria-hidden="true" hidden><small id="slip-month"></small><span id="slip-day"></span></span>
                     <h2 class="eyebrow-lg">On this day</h2>
                 </div>
@@ -556,18 +589,32 @@
             <p class="text-[10px] text-[var(--text-faint)] mt-4">Click any point for that day's detail.</p>
         </section>
 
-        <!-- ============ CALENDAR HEATMAP ============ -->
-        <section class="pb-10 border-b rule">
-            <div class="flex flex-wrap items-baseline justify-between gap-4 mb-6">
-                <p class="eyebrow-lg">Daily Highs</p>
-                <div class="flex items-center gap-3">
-                    <span class="text-[10px] text-[var(--text-faint)]" id="heat-min">—</span>
-                    <div class="h-2 w-28 rounded-full" id="heat-legend"></div>
-                    <span class="text-[10px] text-[var(--text-faint)]" id="heat-max">—</span>
+        <section id="almanac" class="pb-10 border-b rule">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-4 flex-wrap">
+                    <h2 class="eyebrow-lg">Station Almanac</h2>
+                    <select id="almanac-period" aria-label="Almanac period">
+                        <option value="rolling">Last 12 months</option>
+                    </select>
+                </div>
+                <div class="seg" id="almanac-metric" role="group" aria-label="Daily measurement">
+                    <button data-metric="high">High</button>
+                    <button data-metric="low">Low</button>
+                    <button data-metric="avgHumidity">Humidity</button>
+                    <button data-metric="range">Temp range</button>
                 </div>
             </div>
-            <div id="calendar-heatmap" class="overflow-x-auto scrollbar-thin"></div>
-            <p id="heat-tooltip" class="text-xs text-[var(--text-dim)] mt-4 h-4"></p>
+            <div class="flex flex-wrap items-center justify-between gap-3 my-5 text-xs text-[var(--text-dim)]">
+                <p id="almanac-coverage"></p>
+                <div class="flex items-center gap-2">
+                    <span id="heat-min"></span>
+                    <div class="h-2 w-28 rounded-full" id="heat-legend"></div>
+                    <span id="heat-max"></span>
+                </div>
+            </div>
+            <div id="calendar-heatmap" class="overflow-x-auto scrollbar-thin" role="group" aria-label="Daily observations"></div>
+            <p id="heat-tooltip" class="text-xs text-[var(--text-dim)] mt-3"></p>
+            <div id="almanac-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-5 mt-5 pt-5 border-t rule" aria-live="polite"></div>
         </section>
 
         <!-- ============ RECORDS + QUALITY ============ -->
@@ -2030,6 +2077,7 @@ async function loadArchive() {
         return;
     }
     renderAnniversary();
+    renderHeatmap();
 }
 
 function archiveDay(key) {
@@ -2040,7 +2088,8 @@ function archiveDay(key) {
             ({time:parseStamp(day+' '+clock), temperature, humidity}));
     });
     const flags = state.qcMode === 'raw' ? [] : runQualityControl(rows).flags;
-    return rows.filter((r,i) => dateKey(r.time) === key && flags[i]?.severity !== 'reject');
+    rows.forEach((r,i) => r.flag = flags[i] || null);
+    return rows.filter(r => dateKey(r.time) === key && r.flag?.severity !== 'reject');
 }
 
 function renderAnniversary() {
@@ -2402,56 +2451,153 @@ function renderForecast() {
     renderPrecipChart(f.hours.filter(h => h.time >= new Date(Date.now() - 3600000)).slice(0, 48));
 }
 
+const almanacMetrics = {
+    high: ['Coldest high','Warmest high','Average high'],
+    low: ['Coldest low','Warmest low','Average low'],
+    avgHumidity: ['Driest day','Most humid day','Avg humidity'],
+    range: ['Smallest range','Largest range','Average range']
+};
+let metric = localStorage.getItem('bw-almanac') || 'high';
+if (!Object.hasOwn(almanacMetrics, metric)) metric = 'high';
+let archiveCache = {};
+let archiveMode, previousPeriod;
+
+// Keep the historical series separate from the rolling station records and AI context.
+function almanacDays() {
+    if (archiveMode !== state.qcMode) {
+        archiveMode = state.qcMode;
+        archiveCache = {};
+    }
+    const days = {...state.daily};
+    const live = new Set(state.readings.map(r => dateKey(r.time)));
+    // The rolling file often starts at midday. Recover the whole boundary day.
+    const boundary = state.readings.length && dateKey(state.readings[0].time);
+    if (boundary && archive?.[boundary]?.length > state.readings.filter(r=>dateKey(r.time)===boundary).length) {
+        live.delete(boundary);
+    }
+    for (const key of Object.keys(archive || {})) {
+        if (live.has(key)) continue;
+        if (!(key in archiveCache)) archiveCache[key] = buildDailyMetrics(archiveDay(key))[key];
+        if (archiveCache[key]) days[key] = archiveCache[key];
+    }
+    return days;
+}
+
 function renderHeatmap() {
-    const days = Object.values(state.daily).sort((a, b) => a.date - b.date);
     const el = $('calendar-heatmap');
-    if (!days.length) { el.innerHTML = ''; return; }
-
-    const highs = days.map(d => d.high);
-    const lo = Math.min(...highs), hi = Math.max(...highs);
-    $('heat-min').textContent = `${tempStr(lo, 0)}°`;
-    $('heat-max').textContent = `${tempStr(hi, 0)}°`;
-
-    // Sequential cool → neutral → warm. Deliberately routed around green:
-    // on a temperature scale green reads as a category ("good"), not a midpoint.
-    const RAMP = [[58, 92, 148], [116, 122, 132], [176, 118, 88], [198, 88, 66]];
-    const colorFor = (t) => {
-        const x = clamp((t - lo) / Math.max(1, hi - lo), 0, 1) * (RAMP.length - 1);
-        const i = Math.min(Math.floor(x), RAMP.length - 2);
-        const f = x - i;
-        const c = RAMP[i].map((v, k) => Math.round(v + (RAMP[i + 1][k] - v) * f));
-        return `rgb(${c[0]},${c[1]},${c[2]})`;
-    };
-    $('heat-legend').style.background = `linear-gradient(90deg, ${colorFor(lo)}, ${colorFor((lo + hi) / 2)}, ${colorFor(hi)})`;
-
-    // Week columns, Sunday-first rows — a github-style grid.
-    const first = days[0].date, last = days[days.length - 1].date;
-    const gridStart = addDays(first, -first.getDay());
-    const weeks = Math.ceil((last - gridStart) / (7 * 86400000)) + 1;
-    const byKey = Object.fromEntries(days.map(d => [d.key, d]));
-
-    let html = `<div class="inline-grid gap-1" style="grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px">`;
-    for (let w = 0; w < weeks; w++) {
-        for (let dow = 0; dow < 7; dow++) {
-            const date = addDays(gridStart, w * 7 + dow);
-            const k = dateKey(date);
-            const d = byKey[k];
-            html += d
-                ? `<div class="heat-cell" style="background:${colorFor(d.high)}" data-key="${k}" title="${fmtDay(date)}"></div>`
-                : `<div class="heat-cell" style="background:var(--bg-soft);opacity:.5"></div>`;
+    const picker = $('almanac-period');
+    const today = stationToday();
+    const byKey = almanacDays();
+    const years = [...new Set([...Object.keys(byKey),today].map(k=>k.slice(0,4)))].sort().reverse();
+    if (picker.dataset.years !== years.join()) {
+        const selected = picker.value;
+        picker.innerHTML = '<option value="rolling">Last 12 months</option>' +
+            years.map(y=>`<option value="${y}">${y}</option>`).join('');
+        picker.value = years.includes(selected) ? selected : 'rolling';
+        picker.dataset.years = years.join();
+    }
+    const rolling = picker.value === 'rolling';
+    const end = keyToDate(rolling ? today : picker.value+'-12-31');
+    // The day after the prior anniversary, clamping Feb 29 to Feb 28.
+    const start = rolling
+        ? new Date(end.getFullYear()-1,end.getMonth(),end.getDate() + (today.endsWith('-02-29') ? 0 : 1))
+        : keyToDate(picker.value+'-01-01');
+    const first = dateKey(start), last = dateKey(end);
+    const days = Object.values(byKey).filter(d => d.key>=first && d.key<=last && isNum(d[metric]))
+        .sort((a,b)=>a.key.localeCompare(b.key));
+    const humidity = metric === 'avgHumidity';
+    const format = v => humidity ? v.toFixed(1)+'%' :
+        (metric === 'range' ? toDisplayDelta(v).toFixed(1) : tempStr(v))+'°'+UNITS.current;
+    const dateLabel = d => d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    const low = days.reduce((a,d)=>!a || d[metric]<a[metric] ? d : a,null);
+    const high = days.reduce((a,d)=>!a || d[metric]>a[metric] ? d : a,null);
+    const lo = low?.[metric], hi = high?.[metric];
+    const ramp = humidity ? ['#99704d','#c8b886','#65aca4','#347eb4'] :
+        ['#365eab','#669cca','#aaa996','#d6a15b','#c25443'];
+    function colorFor(value) {
+        const x = hi===lo ? 2 : (value-lo)/(hi-lo)*(ramp.length-1);
+        const i = Math.min(Math.floor(x),ramp.length-2);
+        return `color-mix(in srgb,${ramp[i]} ${(1-x+i)*100}%,${ramp[i+1]})`;
+    }
+    $('heat-min').textContent = days.length ? format(lo) : '—';
+    $('heat-max').textContent = days.length ? format(hi) : '—';
+    $('heat-legend').style.background = hi===lo ? ramp[2] : 'linear-gradient(90deg,'+ramp.join(',')+')';
+    $('almanac-coverage').textContent = dateLabel(start)+' – '+dateLabel(end)+' · '+days.length+' days with data';
+    const threshold = {high:90,low:32,avgHumidity:80,range:30}[metric];
+    const below = metric==='low';
+    const count = days.filter(d=>below ? d[metric]<threshold : d[metric]>threshold).length;
+    const [minLabel,maxLabel,avgLabel] = almanacMetrics[metric];
+    $('almanac-stats').innerHTML = days.length ? [
+        stat(minLabel,format(lo),dateLabel(low.date),'cool'),
+        stat(avgLabel,format(mean(days.map(d=>d[metric]))),days.length+' daily values'),
+        stat(maxLabel,format(hi),dateLabel(high.date),'warm'),
+        stat('Days '+(below?'below ':'above ')+format(threshold),count,'Of '+days.length+' observed','flag')
+    ].join('') : 'No observations for this measurement.';
+    const origin = addDays(start,-start.getDay());
+    let weeks = 0;
+    while (addDays(origin,7*weeks)<=end) weeks++;
+    let html = `<div class="almanac-grid" style="grid-template-columns:32px repeat(${weeks},minmax(0,1fr))">`;
+    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach((label,i)=>{
+        html += `<span class="weekday" style="grid-area:${i+2}/1">${label}</span>`;
+    });
+    const months = [];
+    for (let w=0;w<weeks;w++) {
+        const sunday = addDays(origin,7*w);
+        if (!w || (sunday.getDate()<=7 && sunday.getMonth()!==months.at(-1).date.getMonth())) months.push({w,date:w ? sunday : start});
+        for (let i=0;i<7;i++) {
+            const date = addDays(sunday,i);
+            if (date<start || date>end) continue;
+            const k = dateKey(date), d = byKey[k];
+            const style = `grid-area:${i+2}/${w+2};`;
+            const current = k===today ? 'aria-current="date"' : '';
+            if (!d || !isNum(d[metric])) {
+                html += `<span class="heat-cell" ${current} style="${style}" title="${dateLabel(date)} · No data"></span>`;
+                continue;
+            }
+            const label = dateLabel(date)+' · '+format(d[metric]);
+            html += `<button class="heat-cell" tabindex="${d===days.at(-1)?0:-1}" data-key="${k}" ${current} style="${style}background:${colorFor(d[metric])}" aria-label="${label}" title="${label}"></button>`;
         }
     }
-    html += '</div>';
-    el.innerHTML = html;
-
-    el.querySelectorAll('.heat-cell[data-key]').forEach(cell => {
-        cell.addEventListener('mouseenter', () => {
-            const d = byKey[cell.dataset.key];
-            $('heat-tooltip').textContent = `${fmtDay(d.date)} — high ${tempStr(d.high)}°, low ${tempStr(d.low)}°${isNum(d.avgHumidity) ? `, humidity ${d.avgHumidity.toFixed(0)}%` : ''}${d.flagged ? ` · ${d.flagged} flagged reading${d.flagged > 1 ? 's' : ''}` : ''}`;
-        });
-        cell.addEventListener('click', () => openDayModal(cell.dataset.key));
+    months.forEach(({w,date},i)=>{
+        const span = (months[i+1]?.w ?? weeks)-w;
+        const label = date.toLocaleDateString('en-US',{month:span<2?'narrow':'short'});
+        html += `<span class="month-rule" style="grid-area:1/${w+2}/2/span ${span}">${label}</span>`;
     });
-    el.addEventListener('mouseleave', () => { $('heat-tooltip').textContent = ''; });
+    el.innerHTML = html+'</div>';
+    if (previousPeriod !== picker.value) {
+        const latest = el.querySelector('[tabindex="0"]');
+        el.scrollLeft = latest ? latest.offsetLeft + latest.offsetWidth - el.clientWidth + 12 : 0;
+        previousPeriod = picker.value;
+    }
+    const hint = 'Select a day for hourly readings · Blank tiles have no data';
+    const tooltip = $('heat-tooltip');
+    tooltip.textContent = hint;
+    el.onmouseover = el.onfocusin = e => {
+        const d = byKey[e.target.dataset.key];
+        tooltip.textContent = d ? `${dateLabel(d.date)} · High ${tempStr(d.high)}° · Low ${tempStr(d.low)}° · Range ${toDisplayDelta(d.range).toFixed(1)}° · Humidity ${isNum(d.avgHumidity)?d.avgHumidity.toFixed(0)+'%':'—'} · ${d.samples} readings` : hint;
+    };
+    el.onmouseleave = el.onfocusout = () => tooltip.textContent = hint;
+    el.onkeydown = e => {
+        const step = {ArrowLeft:-7,ArrowRight:7,ArrowUp:-1,ArrowDown:1}[e.key];
+        if (!step || !e.target.dataset.key) return;
+        e.preventDefault();
+        let date = keyToDate(e.target.dataset.key);
+        while (true) {
+            date = addDays(date,step);
+            if (date < start || date > end) return;
+            const next = el.querySelector('[data-key="'+dateKey(date)+'"]');
+            if (next) {
+                el.querySelector('[tabindex="0"]').tabIndex = -1;
+                next.tabIndex = 0;
+                next.focus();
+                return;
+            }
+        }
+    };
+    el.onclick = e => {
+        const key = e.target.dataset.key;
+        if (key) openDayModal(key,byKey[key]);
+    };
 }
 
 function renderAll() {
@@ -2763,12 +2909,11 @@ function renderPrecipChart(hours) {
 }
 
 /* --- day detail modal --- */
-function openDayModal(key) {
-    const day = state.daily[key];
-    const rows = activeReadings().filter(r => dateKey(r.time) === key);
+function openDayModal(key, day = state.daily[key]) {
+    const rows = day === state.daily[key] ? activeReadings().filter(r => dateKey(r.time) === key) : archiveDay(key);
     if (!rows.length || !day) return;
 
-    $('modal-title').textContent = keyToDate(key).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    $('modal-title').textContent = keyToDate(key).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
     const dews = rows.map(r => dewPoint(r.temperature, r.humidity)).filter(isNum);
     $('modal-stats').innerHTML = [
@@ -3114,6 +3259,16 @@ function setSegment(container, attr, value) {
 }
 
 function initControls() {
+    const metrics = $('almanac-metric');
+    setSegment(metrics, 'metric', metric);
+    metrics.onclick = e => {
+        if (!e.target.dataset.metric) return;
+        metric = e.target.dataset.metric;
+        localStorage.setItem('bw-almanac', metric);
+        setSegment(metrics, 'metric', metric);
+        renderHeatmap();
+    };
+    $('almanac-period').onchange = renderHeatmap;
     $('anniversary-date').onchange = e => {
         if (!e.target.reportValidity()) return;
         selectedDay = e.target.value;
@@ -3252,12 +3407,21 @@ function initControls() {
     const header = $('mini-header');
     const links = [...document.querySelectorAll('.jump a')];
     const sections = links.map(link => $(link.hash.slice(1)));
+    let activeSection = -1;
     function updateNavigation() {
+        header.classList.toggle('visible', window.scrollY > 340);
         let current = 0;
         sections.forEach((section,i) => {
             if (section.getBoundingClientRect().top <= 100) current = i;
         });
         if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) current = links.length - 1;
+        if (current === activeSection) return;
+        activeSection = current;
+        const nav = links[current].parentElement;
+        if (nav.scrollWidth > nav.clientWidth) {
+            const link = links[current].getBoundingClientRect();
+            nav.scrollLeft += link.left - nav.getBoundingClientRect().left - (nav.clientWidth-link.width)/2;
+        }
         links.forEach((link,i) => {
             if (i === current) link.setAttribute('aria-current','location');
             else link.removeAttribute('aria-current');
@@ -3269,7 +3433,6 @@ function initControls() {
         if (ticking) return;
         ticking = true;
         requestAnimationFrame(() => {
-            header.classList.toggle('visible', window.scrollY > 340);
             updateNavigation();
             ticking = false;
         });
@@ -3378,6 +3541,7 @@ async function loadDashboard(id) {
     renderComparisons();
     renderBanners();
     renderHourly();
+    renderHeatmap();
     // Forecast is best-effort: the station data stands on its own.
     try {
         const f = state.source === 'nws' ? await fetchNWS() : await fetchOpenMeteo();
