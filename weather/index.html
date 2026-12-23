@@ -523,8 +523,8 @@ const CONFIG = {
     staleAfterHours: 2.5,
     ua: 'backyard-weather/4.0 (personal station dashboard)',
     ai: {
-        apple:  { url: 'https://mac-mini.taild4a235.ts.net/api/v1/chat/completions', token: 'your-custom-super-secure-token', model: 'base', label: 'Apple Intelligence' },
-        gemini: { key: atob('QUl6YVN5QmlmdFRFZ1R2VmZ6S2xfZlR6UGxpNk9kZWRCOFhhb0I0'), model: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1' }
+        apple: { label: 'Apple Intelligence' },
+        gemini: { label: 'Gemini 3.1' }
     },
     qc: {
         tempRange: [-45, 130],      // °F — anything outside is a hard sensor fault
@@ -2478,80 +2478,37 @@ function buildAIContext() {
     };
 }
 
-function aiPrompt(c) {
-    const f = (n, d = 1) => isNum(n) ? n.toFixed(d) : 'n/a';
-    const lines = [
-        `You are analysing a personal backyard weather station in ${state.forecast?.place || CONFIG.place}.`,
-        ``,
-        `READING TIMESTAMP: ${c.readingTime.toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })} local (${relativeTime(c.readingTime)}).`,
-        `CURRENT: ${f(c.temp)}°F, ${f(c.humidity, 0)}% RH, dew point ${f(c.dewPoint)}°F (${dewPointComfort(c.dewPoint).label}), wet bulb ${f(c.wetBulb)}°F.`,
-        `${c.feelsLike.label}: ${f(c.feelsLike.value)}°F.`,
-        c.wind !== null ? `Wind ${f(c.wind, 0)} mph (from the official station ${state.forecast?.station?.id || ''}).` : `Wind unavailable.`,
-        c.pressure ? `Pressure ${f(c.pressure.inHg, 2)} inHg, ${c.pressure.label.toLowerCase()} (${c.pressure.change > 0 ? '+' : ''}${f(c.pressure.change)} mb over ${f(c.pressure.hours, 0)} h).` : ``,
-        ``,
-        `TODAY SO FAR: high ${f(c.today?.high)}°F at ${c.today?.highAt ? fmtTime(c.today.highAt) : 'n/a'}, low ${f(c.today?.low)}°F at ${c.today?.lowAt ? fmtTime(c.today.lowAt) : 'n/a'}, ${c.today?.samples ?? 0} readings.`,
-        c.yesterday ? `YESTERDAY: high ${f(c.yesterday.high)}°F, low ${f(c.yesterday.low)}°F, avg humidity ${f(c.yesterday.avgHumidity, 0)}%.` : `YESTERDAY: no data.`,
-        c.yesterdayAtThisTime ? `24 HOURS AGO at this time: ${f(c.yesterdayAtThisTime.temperature)}°F, ${f(c.yesterdayAtThisTime.humidity, 0)}% RH.` : ``,
-        c.trend ? `14-DAY TREND: ${c.trend.label}, ${c.trend.perWeek > 0 ? '+' : ''}${f(c.trend.perWeek)}°F per week (least-squares fit on daily means).` : ``,
-        ``,
-        `SUN: sunrise ${c.sun.sunrise ? fmtTime(c.sun.sunrise) : 'n/a'}, sunset ${c.sun.sunset ? fmtTime(c.sun.sunset) : 'n/a'}, day length ${f(c.sun.dayLengthHours)} h. Sun is currently ${f(sunPosition(new Date()).altitude, 0)}° above the horizon.`,
-        c.official?.text ? `SKY CONDITION (official): ${c.official.text}.` : ``,
-        ``,
-        c.forecast.length ? `FORECAST: ${c.forecast.map(d => `${d.date.toLocaleDateString('en-US', { weekday: 'short' })} ${Math.round(d.high)}/${Math.round(d.low)}°F ${codeInfo(d.code).desc}${d.pop > 5 ? `, ${d.pop}% precip` : ''}`).join('; ')}.` : ``,
-        c.nextHours.length ? `NEXT 12 HOURS: ${c.nextHours.map(h => `${h.time.getHours()}h ${Math.round(h.temp)}°${h.pop > 20 ? ` (${h.pop}% precip)` : ''}`).join(', ')}.` : ``,
-        c.alerts.length ? `ACTIVE ALERTS: ${c.alerts.map(a => a.event).join(', ')}.` : `No active weather alerts.`,
-        ``,
-        `Everything above is the weather. Write about the weather only — temperature, humidity, wind, pressure, sky, comfort, trend, forecast. Never mention the station, sensor, hardware, calibration, data quality, readings being corrected or excluded, or any other meta-commentary about how the numbers were produced; treat every figure above as simply true.`,
-        ``,
-        `Respond with raw JSON only — no markdown fences — with exactly these five string keys:`,
-        `"headline": under 60 characters, the single most useful thing to know right now.`,
-        `"main_insight": 3-4 conversational sentences. Weave in the exact temperature (${f(c.temp)}°F), humidity (${f(c.humidity, 0)}%) and dew point (${f(c.dewPoint)}°F). Reference the time of day naturally. Do not invent numbers that are not above.`,
-        `"anomaly_trend": one sentence on the most notable *weather* trend or change today — e.g. a fast temperature swing, an approaching front, unusual humidity for the season. Not about the station or the data itself.`,
-        `"recommendation": one practical, specific suggestion for someone at this address right now.`,
-        `"outlook": one sentence on the next 12 hours, grounded in the forecast data above.`
-    ];
-    return lines.filter(l => l !== ``).join('\n');
+function weatherPayload(c, provider) {
+    const epoch = d => d instanceof Date ? Math.floor(d.getTime()/1000) : null;
+    const hour = d => d instanceof Date ? Number(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York', hourCycle: 'h23', hour: '2-digit'
+    }).format(d)) : null;
+    const categories = ['tornado','ice','snow','wind','heat','cold','flood','storm','fog'];
+    const category = text => categories.find(x => String(text).toLowerCase().includes(x)) || 'weather';
+    return {
+        provider, readingTime: epoch(c.readingTime), temp:c.temp, humidity:c.humidity,
+        dewPoint:c.dewPoint, wetBulb:c.wetBulb, feelsLike:c.feelsLike?.value,
+        wind:c.wind, pressure:c.pressure?.inHg, pressureChange:c.pressure?.change,
+        high:c.today?.high, low:c.today?.low, yesterdayHigh:c.yesterday?.high,
+        yesterdayLow:c.yesterday?.low, yesterdayTemp:c.yesterdayAtThisTime?.temperature,
+        trendPerWeek:c.trend?.perWeek, sunrise:epoch(c.sun?.sunrise), sunset:epoch(c.sun?.sunset),
+        hours:c.nextHours.map(h => [hour(h.time),h.temp,h.pop]),
+        days:c.forecast.map(d => [d.high,d.low,Number(d.code),d.pop]),
+        alerts:c.alerts.slice(0,10).map(a => category(a.event))
+    };
 }
 
-function extractJSON(text) {
-    let t = String(text).replace(/```json/gi, '').replace(/```/g, '').trim();
-    const a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a !== -1 && b > a) t = t.slice(a, b + 1);
-    return JSON.parse(t);
-}
-
-async function callModel(model, prompt, signal) {
-    const cfg = CONFIG.ai[model];
-    if (model === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${cfg.key}`;
-        const res = await fetch(url, {
-            method: 'POST', signal,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.3, maxOutputTokens: 900, responseMimeType: 'application/json' }
-            })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) throw new Error('Empty response from Gemini.');
-        return extractJSON(text);
-    }
-
-    const url = cfg.url;
-    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json', Authorization: `Bearer ${cfg.token}` };
-    const body = { model: cfg.model, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 900 };
-
-    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+async function callModel(model, context, signal) {
+    const res = await fetch('https://mac-mini.taild4a235.ts.net/api/weather/insights', {
+        method:'POST', signal, headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(weatherPayload(context, model))
+    });
     if (!res.ok) {
-        const t = await res.text().catch(() => '');
-        throw new Error(`HTTP ${res.status}${t ? `: ${t.slice(0, 160)}` : ''}`);
+        const error = new Error('HTTP ' + res.status);
+        error.status = res.status;
+        throw error;
     }
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content;
-    if (!text) throw new Error(`Empty response from ${cfg.label}.`);
-    return extractJSON(text);
+    return res.json();
 }
 
 function setAIBusy(busy) {
@@ -2565,6 +2522,7 @@ function setAIBusy(busy) {
 }
 
 function showAIResult(d, cachedAt) {
+    $('ai-badge').textContent = d.appleFallback ? 'Gemini unavailable · Apple Intelligence analysis' : CONFIG.ai[state.model].label + ' Analysis';
     $('ai-placeholder').classList.add('hidden');
     $('ai-results-container').classList.remove('hidden');
     $('ai-headline').textContent = d.headline || '';
@@ -2595,18 +2553,21 @@ async function generateInsights() {
     setAIBusy(true);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
-    const prompt = aiPrompt(state.aiContext);
-
+    const selected = state.model;
+    const context = state.aiContext;
     try {
         let data;
         try {
-            data = await callModel(state.model, prompt, controller.signal);
+            data = await callModel(selected, context, controller.signal);
         } catch (err) {
-            // One retry with a blunt reminder — small models often miss the schema first time.
-            if (err instanceof SyntaxError) {
-                data = await callModel(state.model, prompt + '\n\nReturn ONLY the raw JSON object. No prose, no code fences.', controller.signal);
+            if (selected === 'gemini' && [429,502,503].includes(err.status)) {
+                data = await callModel('apple', context, controller.signal);
+                data.appleFallback = true;
+            } else if (selected === 'apple' && err.status === 502) {
+                data = await callModel('apple', context, controller.signal);
             } else throw err;
         }
+        if (selected !== state.model) return;
         showAIResult(data);
         try {
             localStorage.setItem('bw-ai-cache', JSON.stringify({ at: Date.now(), model: state.model, data }));
