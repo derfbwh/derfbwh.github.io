@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
-    <title>Backyard Weather v4</title>
+    <title>Backyard Weather v5.0</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <style>
         /* ============================================================
-           Backyard Weather 4.0 — design tokens
+           Backyard Weather 5.0 — design tokens
            Card-less, hairline-ruled, dark. Same spirit as v3, tightened:
            every theme now carries its own accent + chart palette.
            ============================================================ */
@@ -21,7 +21,7 @@
             --line-soft: rgba(255,255,255,0.05);
             --text: #EDEDED;
             --text-dim: #9a9a9a;
-            --text-faint: #6b6b6b;
+            --text-faint: #969696;
             --accent: #10a37f;
             --warm: #f0876a;
             --cool: #6aa9f0;
@@ -143,6 +143,37 @@
             #mini-header, .no-print { display: none !important; }
             body { background: #fff; color: #000; }
         }
+
+        section[id] { scroll-margin-top: 72px; }
+        .year-line, .year-range { display:grid; align-items:center; gap:18px; font-size:14px; font-variant-numeric:tabular-nums; }
+        .year-line { grid-template-columns: 4em 1fr 15em; }
+        .year-range { grid-template-columns:4.5em 1fr 4.5em; }
+        .year-range > div { position:relative; height:7px; border-radius:7px; background:var(--bg-muted); }
+        .year-range i { position:absolute; height:100%; min-width:4px; border-radius:7px; background:linear-gradient(90deg,var(--cool),var(--warm)); }
+        #anniversary-date { color-scheme:dark; background:transparent; font-size:14px; }
+        @media(max-width:680px) {
+            .year-line { grid-template-columns:auto 1fr; gap:6px 12px; }
+            .year-range { gap:5px; font-size:12px; }
+            .year-line > span { grid-column:2; }
+        }
+        .jump { display:flex; flex-wrap:wrap; gap:10px 22px; margin:-24px 0; color:var(--text-dim); font-size:13px; }
+        .jump a:hover, .jump button:hover { color:white; }
+        .jump button { color:var(--accent); margin-left:auto; }
+        #station-band { display:grid; grid-template-columns: 2fr 1fr auto; align-items:center; gap:32px;
+            padding:21px 24px; border:1px solid var(--line); border-radius:12px;
+            background:linear-gradient(108deg,color-mix(in srgb,var(--accent) 8%,var(--bg-soft)),var(--bg-soft)); }
+        #station-band[hidden] { display:none; }
+        #station-band input { color-scheme:dark; background:transparent; font-size:14px; min-width:0; }
+        #station-band button { font-size:13px; padding:7px 12px; border:1px solid var(--line); border-radius:7px; }
+        #station-band button:hover { background:var(--bg-muted); }
+        .thermal { height:5px; background:linear-gradient(90deg,var(--cool),var(--flag),var(--warm)); border-radius:5px; margin:12px 6px 4px; position:relative; }
+        #marker { position:absolute; top:50%; transform:translate(-50%,-50%); width:13px; height:13px; border:3px solid var(--bg-soft); background:white; border-radius:50%; box-shadow:0 0 0 1px white; }
+        @media(max-width:760px) {
+            #station-band { grid-template-columns:1fr auto; gap:20px; padding:16px; }
+            #station-band > :first-child { grid-column:1/-1; }
+            .jump { gap:10px 15px; }
+        }
+        @media(max-width:480px) { #station-band { grid-template-columns:1fr; } .seg button { padding-inline:10px; } }
     </style>
 </head>
 <body class="antialiased w-full min-h-screen flex flex-col">
@@ -170,7 +201,7 @@
             <div>
                 <h1 class="text-3xl font-semibold text-white tracking-tight">
                     Backyard Weather
-                    <span class="ml-2 text-xs font-mono text-[var(--text-faint)] font-normal align-middle">v4.0</span>
+                    <span class="ml-2 text-xs font-mono text-[var(--text-faint)] font-normal align-middle">v5.0</span>
                 </h1>
                 <p id="last-updated" class="text-sm text-[var(--text-dim)] mt-1">Loading station data…</p>
                 <p id="location-line" class="text-xs text-[var(--text-faint)] mt-0.5"></p>
@@ -207,12 +238,40 @@
                 </div>
             </div>
         </header>
+        <nav class="jump no-print" aria-label="Dashboard sections">
+            <a href="#conditions">Conditions</a><a href="#anniversary">On this day</a><a href="#trends">Trends</a>
+            <a href="#history">History</a><a href="#records">Records</a><a href="#forecast">Forecast</a>
+            <button id="station-refresh">↻ Refresh</button>
+        </nav>
 
         <!-- ============ ALERT BANNERS ============ -->
         <div id="banner-stack" class="flex flex-col gap-3 -mt-6 empty:hidden"></div>
 
         <!-- ============ CURRENT CONDITIONS ============ -->
-        <section class="grid grid-cols-1 lg:grid-cols-4 gap-x-12 gap-y-12 pb-10 border-b rule">
+        <section id="station-band" hidden aria-label="Station overview">
+            <div>
+                <div class="flex justify-between items-center gap-2 mb-2">
+                    <h2 class="eyebrow" id="range-label"></h2>
+                    <span id="range-count" class="text-xs text-[var(--text-dim)]"></span>
+                </div>
+                <div class="flex justify-between text-sm" id="extremes"></div>
+                <div class="thermal" aria-hidden="true"><span id="marker"></span></div>
+            </div>
+            <div>
+                <p class="eyebrow mb-1">3-hour change</p>
+                <p id="change" class="text-xl font-semibold"></p>
+                <p id="change-note" class="text-xs text-[var(--text-dim)]"></p>
+            </div>
+            <div class="no-print">
+                <label class="eyebrow" for="station-date">Explore a day</label>
+                <div class="flex items-center gap-3 mt-1">
+                    <input type="date" id="station-date" required>
+                    <button id="view-day">View day →</button>
+                </div>
+                <p id="day-error" role="status" class="text-xs text-[var(--flag)]"></p>
+            </div>
+        </section>
+        <section id="conditions" class="grid grid-cols-1 lg:grid-cols-4 gap-x-12 gap-y-12 pb-10 border-b rule">
 
             <div class="lg:col-span-1 flex flex-col">
                 <p class="eyebrow-lg mb-6">Current Conditions</p>
@@ -291,6 +350,19 @@
             </div>
         </section>
 
+        <section id="anniversary" class="pb-10 border-b rule">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <h2 class="eyebrow-lg">On this day</h2>
+                <div class="flex items-center gap-4">
+                    <input id="anniversary-date" type="date" aria-label="Compare this date across years">
+                    <button id="anniversary-today" class="text-sm text-[var(--accent)] no-print">Today</button>
+                </div>
+            </div>
+            <p id="anniversary-summary" class="text-lg font-medium mt-3" aria-live="polite"></p>
+            <div id="anniversary-rows" class="space-y-4 my-5"></div>
+            <p class="text-xs text-[var(--text-dim)]" id="anniversary-note">Loading station history…</p>
+        </section>
+
         <!-- ============ AI ANALYSIS ============ -->
         <section class="pb-10 border-b rule transition-opacity duration-500" id="ai-container">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -329,9 +401,15 @@
         </section>
 
         <!-- ============ 24 HOUR ============ -->
-        <section class="pb-10 border-b rule">
+        <section id="trends" class="pb-10 border-b rule">
             <div class="flex flex-wrap items-baseline justify-between gap-4 mb-6">
-                <p class="eyebrow-lg">Last 24 Hours</p>
+                <div class="flex items-center gap-4">
+                    <h2 class="eyebrow-lg">Station trends</h2>
+                    <div class="seg" id="trend-window" role="group" aria-label="Trend duration">
+                        <button data-hours="12">12h</button><button data-hours="24">24h</button>
+                        <button data-hours="48">48h</button><button data-hours="72">72h</button>
+                    </div>
+                </div>
                 <div class="flex items-center gap-4 no-print">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
                         <input type="checkbox" id="overlay-official" class="accent-[var(--accent)] w-3.5 h-3.5">
@@ -343,12 +421,13 @@
                     </label>
                 </div>
             </div>
+            <div id="trend-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-5 mb-6"></div>
             <div class="w-full h-[300px]"><canvas id="hourlyTrendChart"></canvas></div>
             <div id="hourly-data-container" class="flex overflow-x-auto gap-7 pt-8 scrollbar-thin text-center"></div>
         </section>
 
         <!-- ============ HISTORY ============ -->
-        <section class="pb-10 border-b rule">
+        <section id="history" class="pb-10 border-b rule">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
                 <p class="eyebrow-lg">Historical Metrics</p>
                 <div class="flex space-x-5 no-print" id="history-tabs">
@@ -383,7 +462,7 @@
         </section>
 
         <!-- ============ RECORDS + QUALITY ============ -->
-        <section class="pb-10 border-b rule grid grid-cols-1 lg:grid-cols-3 gap-x-12 gap-y-10">
+        <section id="records" class="pb-10 border-b rule grid grid-cols-1 lg:grid-cols-3 gap-x-12 gap-y-10">
             <div>
                 <p class="eyebrow-lg mb-6">Station Records</p>
                 <div id="records-container" class="space-y-4 text-sm"></div>
@@ -402,7 +481,7 @@
         </section>
 
         <!-- ============ FORECAST ============ -->
-        <section class="pb-10">
+        <section id="forecast" class="pb-10">
             <div class="flex justify-between items-center mb-6 cursor-pointer text-[var(--text-faint)] hover:text-white transition-colors group" id="forecast-toggle-button-container" role="button" tabindex="0" aria-expanded="true">
                 <p class="eyebrow-lg group-hover:text-white transition-colors">Forecast &amp; Official Data</p>
                 <span id="forecast-toggle-button" class="text-xl font-light select-none">−</span>
@@ -521,7 +600,7 @@ const CONFIG = {
     quotesFile: 'quotes.txt',
     refreshMs: 10 * 60 * 1000,
     staleAfterHours: 2.5,
-    ua: 'backyard-weather/4.0 (personal station dashboard)',
+    ua: 'backyard-weather/5.0 (personal station dashboard)',
     ai: {
         apple: { label: 'Apple Intelligence' },
         gemini: { label: 'Gemini 3.1' }
@@ -1808,13 +1887,157 @@ function renderComparisons() {
     }
 }
 
+let archive = null;
+let selectedDay = '';
+function stationToday() {
+    return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: CONFIG.timezone, year:'numeric', month:'2-digit', day:'2-digit'
+    }).format(new Date());
+}
+
+async function loadArchive() {
+    try {
+        const response = await fetch('./station-archive.json');
+        if (!response.ok) throw Error('Archive unavailable');
+        archive = await response.json();
+    } catch {
+        $('anniversary-note').textContent = 'Station archive unavailable. Try reloading the page.';
+        return;
+    }
+    renderAnniversary();
+}
+
+function archiveDay(key) {
+    // Include neighbours so spike detection also works around midnight.
+    const rows = [-1,0,1].flatMap(offset => {
+        const day = dateKey(addDays(keyToDate(key), offset));
+        return (archive[day] || []).map(([clock,temperature,humidity]) =>
+            ({time:parseStamp(day+' '+clock), temperature, humidity}));
+    });
+    const flags = state.qcMode === 'raw' ? [] : runQualityControl(rows).flags;
+    return rows.filter((r,i) => dateKey(r.time) === key && flags[i]?.severity !== 'reject');
+}
+
+function renderAnniversary() {
+    if (!archive) return;
+    const today = stationToday();
+    const picker = $('anniversary-date');
+    picker.min = Object.keys(archive)[0];
+    picker.max = today;
+    const key = selectedDay || today;
+    picker.value = key;
+    const year = Number(key.slice(0,4));
+    const current = state.readings.some(r => dateKey(r.time) === key)
+        ? activeReadings().filter(r => dateKey(r.time) === key) : archiveDay(key);
+    const cutoff = key === today ? current.at(-1)?.time : null;
+    const seconds = d => d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds();
+    const groups = [{ year, rows:current }];
+    for (let y=year-1; y>=Number(picker.min.slice(0,4)); y--) {
+        const past = y + key.slice(4);
+        if (!archive[past]) continue;
+        const rows = archiveDay(past).filter(r => !cutoff || seconds(r.time)<=seconds(cutoff));
+        if (rows.length) groups.push({year:y, rows});
+    }
+    const unit = '°'+UNITS.current;
+    const bands = groups.map(({year,rows}) => {
+        if (!rows.length) return {year};
+        const { low, high, temps } = extremes(rows);
+        const hours = new Map();
+        rows.forEach((r,i) => {
+            const hour = r.time.getHours();
+            if (!hours.has(hour)) hours.set(hour, []);
+            hours.get(hour).push(temps[i]);
+        });
+        const rh = rows.map(r=>r.humidity).filter(isNum);
+        return {year, low, high, hours, humidity:rh.length ? mean(rh).toFixed(0)+'%' : '—'};
+    });
+    const min = Math.min(...bands.filter(b=>b.hours).map(b=>b.low));
+    const max = Math.max(...bands.filter(b=>b.hours).map(b=>b.high));
+    const pos = t => max === min ? 50 : 100*(t-min)/(max-min);
+    $('anniversary-rows').innerHTML = bands.map(b => {
+        if (!b.hours) return `<p class="text-sm text-[var(--text-dim)]">${b.year} · No readings for this date</p>`;
+        return `<div class="year-line">
+            <strong>${b.year}</strong>
+            <div class="year-range">
+                <span style="color:var(--cool)">${tempStr(b.low)}${unit}</span>
+                <div><i style="left:${pos(b.low)}%;width:${pos(b.high)-pos(b.low)}%"></i></div>
+                <span style="color:var(--warm)">${tempStr(b.high)}${unit}</span>
+            </div>
+            <span class="text-xs text-[var(--text-dim)]">${b.humidity} avg RH · ${b.hours.size} hr sampled</span>
+        </div>`;
+    }).join('');
+    const [now, past] = bands;
+    let summary = past ? '' : 'No earlier readings for this date in the comparison window.';
+    if (now.hours && past) {
+        const differences = [...now.hours].filter(([h])=>past.hours.has(h))
+            .map(([h,values])=>mean(values)-mean(past.hours.get(h)));
+        const delta = toDisplayDelta(mean(differences));
+        summary = differences.length
+            ? (Math.abs(delta)<0.05 ? 'Same average temperature' :
+                Math.abs(delta).toFixed(1)+unit+(delta>0?' warmer':' cooler')) +
+                ' than '+past.year+' across '+differences.length+' matching '+(differences.length===1?'hour':'hours')+'.'
+            : 'No matching hours to compare.';
+    }
+    $('anniversary-summary').textContent = summary;
+    $('anniversary-note').textContent = (cutoff ? 'Through '+fmtTime(cutoff)+' each year' : 'All available hours') +
+        ' · Station local time · Archive since '+picker.min;
+}
+
+let trendHours = Number(localStorage.getItem('bw-trend-hours'));
+if (![12,24,48,72].includes(trendHours)) trendHours = 24;
+
+function extremes(rows) {
+    const temps = state.qcMode === 'smooth' ? medianSmooth(rows.map(r => r.temperature)) : rows.map(r => r.temperature);
+    let low = 0, high = 0;
+    temps.forEach((t,i) => {
+        if (t < temps[low]) low = i;
+        if (t > temps[high]) high = i;
+    });
+    return { low:temps[low], high:temps[high], lowAt:rows[low].time, highAt:rows[high].time, temps };
+}
+
+function renderStationBand(rows) {
+    $('station-band').hidden = !rows.length;
+    if (!rows.length) return;
+    const latest = rows.at(-1);
+    const key = dateKey(latest.time);
+    const day = rows.filter(r => dateKey(r.time) === key);
+    const { low, high, lowAt, highAt, temps } = extremes(day);
+    $('range-label').textContent = fmtShort(latest.time) + (state.qcMode === 'smooth' ? ' · Smoothed range' : ' · Station range');
+    $('range-count').textContent = day.length + (day.length === 1 ? ' reading' : ' readings');
+    $('extremes').innerHTML = `<span><b style="color:var(--cool)">${tempStr(low)}°</b> · ${fmtTime(lowAt)}</span>
+        <span>${fmtTime(highAt)} · <b style="color:var(--warm)">${tempStr(high)}°</b></span>`;
+    $('marker').style.left = (high === low ? 50 : 100*(temps.at(-1)-low)/(high-low)) + '%';
+    const target = latest.time.getTime() - 3*3600000;
+    const prior = rows.reduce((best,r) => Math.abs(r.time-target) < Math.abs(best.time-target) ? r : best);
+    const valid = Math.abs(prior.time-target) <= 1800000;
+    const diff = latest.temperature-prior.temperature;
+    $('change').textContent = valid ? deltaStr(diff)+'°'+UNITS.current : '—';
+    $('change').style.color = !valid || !diff ? 'var(--text)' : diff > 0 ? 'var(--warm)' : 'var(--cool)';
+    $('change-note').textContent = valid ? 'Since '+fmtTime(prior.time) : 'No matching reading';
+    const picker = $('station-date');
+    picker.min = dateKey(rows[0].time);
+    if (!picker.value || picker.value === picker.max) picker.value = key;
+    picker.max = key;
+}
+
 function renderHourly() {
     const rows = activeReadings();
     if (!rows.length) return;
     // Anchor the window on the newest reading, so a station that stopped
     // uploading still shows its last 24 h instead of an empty chart.
     const anchor = rows[rows.length - 1].time.getTime();
-    const recent = rows.filter(r => r.time.getTime() >= anchor - 24 * 3600000);
+    const recent = rows.filter(r => r.time.getTime() >= anchor - trendHours * 3600000);
+    const {low, high, lowAt, highAt, temps} = extremes(recent);
+    const when = d => fmtShort(d)+' · '+fmtTime(d);
+    const humidities = recent.map(r => r.humidity).filter(isNum);
+    $('trend-stats').innerHTML = [
+        stat('High', tempStr(high)+'°', when(highAt), 'warm'),
+        stat('Low', tempStr(low)+'°', when(lowAt), 'cool'),
+        stat('Average', tempStr(mean(temps))+'°', temps.length+' readings'),
+        stat('Avg humidity', humidities.length ? mean(humidities).toFixed(1)+'%' : '—', humidities.length+' readings', 'humid')
+    ].join('');
+    recent.forEach((r,i) => r.temperature = temps[i]);
 
     const byHour = new Map();
     recent.forEach(r => {
@@ -2105,6 +2328,8 @@ function renderAll() {
     state.daily = buildDailyMetrics(activeReadings());
     renderBanners();
     renderCurrent();
+    renderStationBand(activeReadings());
+    renderAnniversary();
     renderSensorCheck();
     renderComparisons();
     renderHourly();
@@ -2205,7 +2430,7 @@ function renderHourlyChart(hours) {
     const p = palette();
     const showDew = $('show-dewpoint').checked;
     const showOfficial = $('overlay-official').checked;
-    const labels = hours.map(h => h.time.toLocaleTimeString('en-US', { hour: 'numeric' }));
+    const labels = hours.map(h => (trendHours > 24 ? fmtShort(h.time)+" " : "") + h.time.toLocaleTimeString('en-US', { hour: 'numeric' }));
 
     const datasets = [{
         label: 'Temperature', data: hours.map(h => isNum(h.temp) ? toDisplay(h.temp) : null),
@@ -2731,6 +2956,35 @@ function setSegment(container, attr, value) {
 }
 
 function initControls() {
+    $('anniversary-date').onchange = e => {
+        if (!e.target.reportValidity()) return;
+        selectedDay = e.target.value;
+        renderAnniversary();
+    };
+    $('anniversary-today').onclick = () => {
+        selectedDay = '';
+        renderAnniversary();
+    };
+    $('station-refresh').onclick = () => $('refresh-btn').click();
+    $('station-date').oninput = () => $('day-error').textContent = '';
+    $('view-day').onclick = () => {
+        const picker = $('station-date');
+        if (!picker.reportValidity()) return;
+        if (!state.daily[picker.value]) {
+            $('day-error').textContent = 'No readings for this date.';
+            return;
+        }
+        $('day-error').textContent = '';
+        openDayModal(picker.value);
+    };
+    setSegment($('trend-window'), 'hours', String(trendHours));
+    $('trend-window').onclick = e => {
+        if (!e.target.dataset.hours) return;
+        trendHours = Number(e.target.dataset.hours);
+        localStorage.setItem('bw-trend-hours', String(trendHours));
+        setSegment($('trend-window'), 'hours', String(trendHours));
+        renderHourly();
+    };
     $('banner-stack').addEventListener('click', e => {
         const dismiss = e.target.closest('[data-dismiss]');
         const restore = e.target.closest('[data-restore]');
@@ -2906,34 +3160,61 @@ async function loadQuotes() {
     } catch { /* the quote is decoration; never let it break the page */ }
 }
 
+let refreshId = 0;
 async function refresh() {
-    const btn = $('refresh-btn');
-    btn.textContent = '↻ Refreshing…';
+    const id = ++refreshId;
+    const buttons = [$('refresh-btn'), $('station-refresh')];
+    function busy(value) {
+        for (const button of buttons) {
+            button.disabled = value;
+            button.textContent = value ? '↻ Refreshing…' : '↻ Refresh';
+        }
+    }
+    busy(true);
+    try {
+        await loadDashboard(id);
+    } finally {
+        if (id === refreshId) busy(false);
+    }
+}
+
+async function loadDashboard(id) {
     state.errors = [];
 
     try {
         const { rows, dropped } = await loadStationData();
+        if (id !== refreshId) return;
+        if (!rows.length) throw new Error('The station file contains no usable readings.');
         state.readings = rows;
         if (dropped) {
             state.errors.push({ title: `${dropped} unusable record${dropped > 1 ? 's' : ''} skipped`, body: 'Rows with a missing timestamp, an unparseable temperature, or a duplicate timestamp were dropped before analysis.' });
         }
         state.qc = runQualityControl(rows);
     } catch (err) {
+        if (id !== refreshId) return;
         console.error(err);
         state.errors.push({ title: 'Could not load station data', body: err.message });
         renderBanners();
-        btn.textContent = '↻ Refresh';
         return;
     }
 
+    state.daily = buildDailyMetrics(activeReadings());
+    renderCurrent();
+    renderStationBand(activeReadings());
+    renderAnniversary();
+    renderComparisons();
+    renderBanners();
+    renderHourly();
     // Forecast is best-effort: the station data stands on its own.
     try {
         const f = state.source === 'nws' ? await fetchNWS() : await fetchOpenMeteo();
+        if (id !== refreshId) return;
         state.forecast = f;
         state.officialHistory = f.observations || [];
         state.official = state.officialHistory.length ? state.officialHistory[state.officialHistory.length - 1] : null;
         state.alerts = f.alerts || [];
     } catch (err) {
+        if (id !== refreshId) return;
         console.warn('Forecast provider failed:', err);
         state.forecast = null; state.official = null; state.officialHistory = []; state.alerts = [];
         state.errors.push({
@@ -2950,12 +3231,12 @@ async function refresh() {
         if (c && c.model === state.model && Date.now() - c.at < 3 * 3600000) showAIResult(c.data, c.at);
     } catch { /* ignore */ }
 
-    btn.textContent = '↻ Refresh';
 }
 
 async function init() {
     initControls();
     loadQuotes();
+    loadArchive();
     await refresh();
     setInterval(refresh, CONFIG.refreshMs);
     document.addEventListener('visibilitychange', () => {
