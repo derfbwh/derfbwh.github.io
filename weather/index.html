@@ -156,9 +156,30 @@
             .year-range { gap:5px; font-size:12px; }
             .year-line > span { grid-column:2; }
         }
-        .jump { display:flex; flex-wrap:wrap; gap:10px 22px; margin:-24px 0; color:var(--text-dim); font-size:13px; }
-        .jump a:hover, .jump button:hover { color:white; }
-        .jump button { color:var(--accent); margin-left:auto; }
+        .dashboard-tools { margin:-24px 0; }
+        .jump { display:flex; align-items:center; gap:4px; padding:5px; border:1px solid var(--line);
+            background:var(--bg-soft); border-radius:12px; font-size:13px; font-weight:500; color:#bbb; }
+        .jump a, .jump button { padding:10px 15px; border-radius:8px; text-align:center; white-space:nowrap; }
+        .jump a:hover, .jump button:hover { background:var(--line-soft); color:white; }
+        .jump a[aria-current] { background:color-mix(in srgb,var(--accent) 18%,transparent);
+            box-shadow:inset 0 -2px var(--accent); color:white; }
+        .jump button { margin-left:auto; color:color-mix(in srgb,var(--accent) 70%,white); }
+        #notices { margin-top:10px; background:color-mix(in srgb,var(--flag) 5%,var(--bg));
+            border:1px solid color-mix(in srgb,var(--flag) 20%,transparent); border-radius:10px; }
+        #notices summary { display:flex; align-items:center; gap:12px; padding:9px 14px; font-size:13px; cursor:pointer; }
+        #notices summary::-webkit-details-marker { display:none; }
+        #notices summary strong { color:var(--flag); display:flex; align-items:center; gap:7px; white-space:nowrap; }
+        #notices summary::after { content:"Details ⌄"; margin-left:auto; color:#ccc; white-space:nowrap; font-size:12px; }
+        #notices[open] summary::after { content:"Collapse ⌃"; }
+        #banner-stack { display:grid; gap:6px; padding:0 10px 10px; }
+        #banner-stack .banner { background:var(--line-soft); border-radius:0 6px 6px 0; }
+        @media(max-width:850px) {
+            .jump { display:grid; grid-template-columns:repeat(3,1fr); font-size:12px; }
+            .jump a, .jump button { padding:9px 2px; }
+            .jump button { grid-column:1/-1; margin:0; border-top:1px solid var(--line); border-radius:0; }
+            #notices summary { flex-wrap:wrap; gap:4px 10px; }
+            #notice-titles { order:3; width:100%; font-size:12px; }
+        }
         #station-band { display:grid; grid-template-columns: 2fr 1fr auto; align-items:center; gap:32px;
             padding:21px 24px; border:1px solid var(--line); border-radius:12px;
             background:linear-gradient(108deg,color-mix(in srgb,var(--accent) 8%,var(--bg-soft)),var(--bg-soft)); }
@@ -171,7 +192,7 @@
         @media(max-width:760px) {
             #station-band { grid-template-columns:1fr auto; gap:20px; padding:16px; }
             #station-band > :first-child { grid-column:1/-1; }
-            .jump { gap:10px 15px; }
+
         }
         @media(max-width:480px) { #station-band { grid-template-columns:1fr; } .seg button { padding-inline:10px; } }
     </style>
@@ -238,14 +259,27 @@
                 </div>
             </div>
         </header>
+        <div class="dashboard-tools">
         <nav class="jump no-print" aria-label="Dashboard sections">
-            <a href="#conditions">Conditions</a><a href="#anniversary">On this day</a><a href="#trends">Trends</a>
+            <a href="#conditions" aria-current="location">Conditions</a><a href="#anniversary">On this day</a><a href="#trends">Trends</a>
             <a href="#history">History</a><a href="#records">Records</a><a href="#forecast">Forecast</a>
             <button id="station-refresh">↻ Refresh</button>
         </nav>
 
         <!-- ============ ALERT BANNERS ============ -->
-        <div id="banner-stack" class="flex flex-col gap-3 -mt-6 empty:hidden"></div>
+        <details id="notices" hidden>
+            <summary>
+                <strong>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3 2 21h20ZM12 9v5m0 2v2"/>
+                    </svg>
+                    <span id="notice-count"></span>
+                </strong>
+                <span id="notice-titles" aria-live="polite"></span>
+            </summary>
+            <div id="banner-stack"></div>
+        </details>
+        </div>
 
         <!-- ============ CURRENT CONDITIONS ============ -->
         <section id="station-band" hidden aria-label="Station overview">
@@ -1616,7 +1650,7 @@ function collectBanners() {
 
     state.qc?.notes.forEach(n => items.push({ id: `qc-${n.kind}`, kind: 'warn', title: n.title, body: n.body }));
 
-    state.alerts.slice(0, 3).forEach(a => items.push({ id: `alert-${a.id}`, kind: 'error', title: a.event, body: a.headline || '' }));
+    state.alerts.forEach(a => items.push({ id: `alert-${a.id}`, kind: 'error', title: a.event, body: a.headline || '' }));
 
     state.errors.forEach((e, i) => items.push({ id: `error-${i}-${e.title}`, kind: 'error', title: e.title, body: e.body }));
 
@@ -1635,12 +1669,25 @@ function renderBanners() {
     state.dismissedBanners.forEach(id => { if (!liveIds.has(id)) { state.dismissedBanners.delete(id); pruned = true; } });
     if (pruned) sessionStorage.setItem('bw-dismissed-banners', JSON.stringify([...state.dismissedBanners]));
 
-    let html = visible.map(b => banner(b.id, b.kind, b.title, b.body)).join('');
+    const notices = $('notices');
+    notices.hidden = !all.length;
+    if (!all.length) notices.open = false;
+    const weather = visible.filter(b => b.id.startsWith('alert-'));
+    const other = visible.length - weather.length;
+    const titles = [...new Set(weather.map(b => b.title))];
+    if (other) titles.push(other === 1 ? visible.find(b => !b.id.startsWith('alert-')).title : other + ' station notices');
+    if (minimized.length) titles.push(minimized.length + ' minimized');
+    $('notice-count').textContent = all.length + (all.length === 1 ? ' alert' : ' alerts');
+    $('notice-titles').textContent = titles.join('  ·  ');
+
+    const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    let html = visible.map(b => banner(escape(b.id), b.kind, escape(b.title), escape(b.body))).join('');
 
     if (minimized.length) {
         html += `<div class="flex flex-wrap items-center gap-2 no-print">
             <span class="text-[10px] text-[var(--text-faint)] uppercase tracking-widest font-bold mr-1">Minimized</span>
-            ${minimized.map(b => `<button class="chip hover:text-white hover:border-white/30 transition-colors" data-restore="${b.id}" title="${b.title}">${b.title} ＋</button>`).join('')}
+            ${minimized.map(b => `<button class="chip hover:text-white hover:border-white/30 transition-colors" data-restore="${escape(b.id)}" title="${escape(b.title)}">${escape(b.title)} ＋</button>`).join('')}
             ${minimized.length > 1 ? `<button class="eyebrow hover:text-white transition-colors ml-1" data-restore-all>Show all</button>` : ''}
         </div>`;
     }
@@ -3092,12 +3139,27 @@ function initControls() {
 
     // sticky header
     const header = $('mini-header');
+    const links = [...document.querySelectorAll('.jump a')];
+    const sections = links.map(link => $(link.hash.slice(1)));
+    function updateNavigation() {
+        let current = 0;
+        sections.forEach((section,i) => {
+            if (section.getBoundingClientRect().top <= 100) current = i;
+        });
+        if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) current = links.length - 1;
+        links.forEach((link,i) => {
+            if (i === current) link.setAttribute('aria-current','location');
+            else link.removeAttribute('aria-current');
+        });
+    }
+    updateNavigation();
     let ticking = false;
     window.addEventListener('scroll', () => {
         if (ticking) return;
         ticking = true;
         requestAnimationFrame(() => {
             header.classList.toggle('visible', window.scrollY > 340);
+            updateNavigation();
             ticking = false;
         });
     }, { passive: true });
