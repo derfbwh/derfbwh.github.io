@@ -195,6 +195,78 @@
 
         }
         @media(max-width:480px) { #station-band { grid-template-columns:1fr; } .seg button { padding-inline:10px; } }
+
+        /* Material details stay behind the controls and chart canvases. */
+        @media screen {
+            #anniversary, #records, #precip-outlook {
+                padding:clamp(16px,2.2vw,28px);
+                border:1px solid var(--line);
+                border-radius:11px;
+            }
+            #anniversary {
+                background:linear-gradient(165deg,rgba(255,235,196,.035),transparent 65%),var(--bg-soft);
+                box-shadow:0 3px 0 -1px var(--bg-soft),0 4px 0 -1px var(--bg-muted),
+                    0 7px 0 -2px var(--bg-soft),0 8px 0 -2px var(--bg-muted),0 10px 14px -8px #0008;
+            }
+            .date-slip:not([hidden]) {
+                position:relative; display:grid; width:42px; text-align:center;
+                border-radius:5px; color:#34312e; background:linear-gradient(#d9d5cd,#f7f4ed 55%,#e8e4db);
+                box-shadow:0 1px #aaa59d,0 2px #eeeae3,0 4px 6px #0006;
+                font:bold 22px/28px system-ui,sans-serif; transform:rotate(-3deg);
+            }
+            .date-slip small {
+                background:linear-gradient(#cc6459,#a53e36); color:#fff; border-radius:5px 5px 0 0;
+                font:700 9px/15px system-ui,sans-serif; letter-spacing:1px; text-transform:uppercase;
+                box-shadow:inset 0 1px #ffffff45,0 1px 2px #0003;
+            }
+            .date-slip::before, .date-slip::after {
+                content:""; position:absolute; top:-4px; left:5px; width:3px; height:9px; border-radius:2px;
+                background:linear-gradient(90deg,#898987,#fafafa,#858583); box-shadow:0 1px 1px #0009;
+            }
+            .date-slip::after { left:auto; right:5px; }
+
+            .blueprint {
+                --fine:rgba(124,190,247,.045); --major:rgba(124,190,247,.075);
+                background:
+                    linear-gradient(var(--major) 1px,transparent 1px) center/100px 100px,
+                    linear-gradient(90deg,var(--major) 1px,transparent 1px) center/100px 100px,
+                    linear-gradient(var(--fine) 1px,transparent 1px) center/20px 20px,
+                    linear-gradient(90deg,var(--fine) 1px,transparent 1px) center/20px 20px,
+                    linear-gradient(135deg,#2465a01c,#276b9a0a);
+                border:1px solid #93c5fd22; border-radius:8px; padding:12px 6px 4px;
+                box-shadow:inset 0 1px 8px #0002;
+            }
+            #records {
+                position:relative; isolation:isolate;
+                background:radial-gradient(ellipse at 25% 15%,#cde6d70c,transparent 65%),
+                    color-mix(in srgb,var(--bg) 74%,#25453e);
+                box-shadow:inset 0 2px 12px #0004,inset 0 0 0 4px #0001,0 1px #ffffff0a;
+            }
+            #records::before {
+                content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; opacity:.085;
+                background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.22 .65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23n)' d='M0 0h220v140H0z'/%3E%3C/svg%3E");
+            }
+            #records .eyebrow-lg { color:#c0cdc5; text-decoration:underline dashed #daeade45; text-underline-offset:7px; }
+            #records::after {
+                content:""; position:absolute; bottom:4px; right:24px; width:28px; height:4px;
+                border-radius:1px; transform:rotate(-2deg); opacity:.6;
+                background:linear-gradient(#edece1,#aaa99f); box-shadow:0 2px 2px #0008, -18px 0 0 -1px #bcd5ef;
+            }
+            #precip-outlook { background:linear-gradient(#729bc60d,transparent); }
+            .precip-plot { position:relative; isolation:isolate; }
+            #weather-veil { position:absolute; z-index:-1; overflow:hidden; pointer-events:none;
+                mask-image:linear-gradient(transparent,black 20%,black 75%,transparent); }
+        }
+        #weather-veil i { display:none; }
+        @media screen and (prefers-reduced-motion:no-preference) {
+            #weather-veil i { display:block; position:absolute; top:-12px; width:1px; height:11px;
+                background:linear-gradient(transparent,#a3d5ff); opacity:.29;
+                animation:shower 2s linear infinite; }
+            #weather-veil .flake { width:3px; height:3px; background:#e7f6ff; border-radius:50%;
+                box-shadow:0 0 3px #deefff88; animation-name:flurry; }
+        }
+        @keyframes shower { from { transform:translateX(4px) rotate(5deg); } to { top:100%; transform:translateX(-6px) rotate(5deg); } }
+        @keyframes flurry { 0% { transform:translateX(-3px); } 45% { transform:translateX(5px); } 100% { top:100%; transform:translateX(-2px); } }
     </style>
 </head>
 <body class="antialiased w-full min-h-screen flex flex-col">
@@ -386,7 +458,10 @@
 
         <section id="anniversary" class="pb-10 border-b rule">
             <div class="flex flex-wrap items-center justify-between gap-4">
-                <h2 class="eyebrow-lg">On this day</h2>
+                <div class="flex items-center gap-4">
+                    <span class="date-slip no-print" aria-hidden="true" hidden><small id="slip-month"></small><span id="slip-day"></span></span>
+                    <h2 class="eyebrow-lg">On this day</h2>
+                </div>
                 <div class="flex items-center gap-4">
                     <input id="anniversary-date" type="date" aria-label="Compare this date across years">
                     <button id="anniversary-today" class="text-sm text-[var(--accent)] no-print">Today</button>
@@ -456,7 +531,7 @@
                 </div>
             </div>
             <div id="trend-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-5 mb-6"></div>
-            <div class="w-full h-[300px]"><canvas id="hourlyTrendChart"></canvas></div>
+            <div class="blueprint w-full h-[300px]"><canvas id="hourlyTrendChart"></canvas></div>
             <div id="hourly-data-container" class="flex overflow-x-auto gap-7 pt-8 scrollbar-thin text-center"></div>
         </section>
 
@@ -526,9 +601,12 @@
                         <div class="overflow-x-auto pt-1">
                             <div id="forecast-container" class="flex justify-between min-w-[560px] text-sm gap-6 items-start text-center"></div>
                         </div>
-                        <div class="pt-6 border-t rule">
+                        <div id="precip-outlook">
                             <p class="eyebrow mb-4">Precipitation Outlook — Next 48 Hours</p>
-                            <div class="w-full h-[160px]"><canvas id="precipChart"></canvas></div>
+                            <div class="precip-plot w-full h-[160px]">
+                                <div id="weather-veil" aria-hidden="true"></div>
+                                <canvas id="precipChart"></canvas>
+                            </div>
                         </div>
                         <div class="w-full aspect-video border rule no-print">
                             <iframe id="windy-frame" title="Radar map" src="about:blank" width="100%" height="100%" frameborder="0" style="border:0;" loading="lazy"></iframe>
@@ -1966,12 +2044,16 @@ function archiveDay(key) {
 }
 
 function renderAnniversary() {
-    if (!archive) return;
     const today = stationToday();
+    const key = selectedDay || today;
+    const date = keyToDate(key);
+    $('slip-month').textContent = date.toLocaleDateString('en-US', {month:'short'});
+    $('slip-day').textContent = date.getDate();
+    $('slip-day').parentElement.hidden = false;
+    if (!archive) return;
     const picker = $('anniversary-date');
     picker.min = Object.keys(archive)[0];
     picker.max = today;
-    const key = selectedDay || today;
     picker.value = key;
     const year = Number(key.slice(0,4));
     const current = state.readings.some(r => dateKey(r.time) === key)
@@ -2277,6 +2359,7 @@ function renderForecast() {
     const f = state.forecast;
     const fc = $('forecast-container');
     if (!f || !f.daily.length) {
+        renderPrecipChart([]);
         fc.innerHTML = '<div class="text-[var(--text-faint)] py-6 w-full text-center eyebrow">Forecast unavailable</div>';
         $('official-conditions-container').innerHTML = '<p class="text-[var(--text-faint)] text-xs">Unavailable</p>';
         return;
@@ -2617,11 +2700,39 @@ function renderHistoryHumidityChart(labels, keys, avg, high, low) {
     });
 }
 
+// Align the ambient layer to the chart's plotting area, excluding tick labels.
+function precipitationLayer(hours) {
+    const veil = $('weather-veil');
+    veil.replaceChildren();
+    hours.forEach(({code, pop}, index) => {
+        const snow = [71,73,75,77,85,86].includes(code);
+        const rain = [51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code);
+        if ((!snow && !rain) || !(pop > 0)) return;
+        const particle = document.createElement('i');
+        particle.className = snow ? 'flake' : 'drop';
+        particle.style.left = (index + .5) * 100 / hours.length + '%';
+        particle.style.animationDuration = (snow ? 8 + index%5 : 1.6 + (index%7)*.13) + 's';
+        particle.style.animationDelay = -(index * 1.37 % 11) + 's';
+        veil.append(particle);
+    });
+    return {
+        id:'precipitationLayer',
+        afterLayout({chartArea:area}) {
+            Object.assign(veil.style, {
+                left:area.left+'px', top:area.top+'px', width:area.width+'px', height:area.height+'px'
+            });
+        }
+    };
+}
+
 function renderPrecipChart(hours) {
     destroyChart('precipChart');
+    const layer = precipitationLayer(hours);
+    $('precip-outlook').hidden = !hours.length;
     if (!hours.length) return;
     const p = palette();
     state.charts.precipChart = new Chart($('precipChart'), {
+        plugins: [layer],
         type: 'bar',
         data: {
             labels: hours.map(h => h.time.toLocaleTimeString('en-US', { hour: 'numeric' })),
