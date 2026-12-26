@@ -10,8 +10,10 @@ if subprocess.check_output(['git', 'rev-parse', '--is-shallow-repository'], cwd=
     raise SystemExit('Full Git history required')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--incremental', action='store_true')
+parser.add_argument('--since-commit', help='Last station commit included in the separate archive branch')
+parser.add_argument('--output', type=Path, default=ROOT / 'station-archive.json')
 args = parser.parse_args()
-archive = ROOT / 'station-archive.json'
+archive = args.output
 previous = {}
 revision_range = []
 if args.incremental and archive.exists():
@@ -19,7 +21,7 @@ if args.incremental and archive.exists():
     if not previous:
         raise SystemExit('Empty archive: run a full rebuild')
     # Include the last archive commit itself in case it also updated the feed.
-    last = subprocess.check_output(
+    last = args.since_commit or subprocess.check_output(
         ['git', 'log', '-1', '--format=%H', '--', archive.name], cwd=ROOT
     ).strip().decode()
     if last:
